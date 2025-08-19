@@ -1,0 +1,22 @@
+fund_id,fund_name,management_company,strategy_codes,currency,is_flagship,total_group_assets,contacts_total,service_providers_total,related_funds_total,updated_on,api_access_note
+18240,400 Capital Credit Opportunities Fund,400 Capital Management,AR CREDIT,USD,True,5703,1,7,2,2025-02-26T14:14:34+0000,Investor data requires upgraded API access
+22465,Ellington Credit Opportunities Fund Ltd,Ellington Management Group,AR MBS ,USD,True,Undisclosed,2,8,17,2025-01-23T00:08:58+0000,Investor data requires upgraded API access
+20301,LibreMax Partners LP,LibreMax Capital,AR MBS,USD,True,7258,2,9,17,2024-12-26T06:26:14+0000,Investor data requires upgraded API access
+21613,Altum Credit Master Fund Ltd,Altum Capital Management,AR CREDIT ,USD,True,889,2,7,3,2024-11-27T23:15:24+0000,Investor data requires upgraded API access
+19731,Marathon Securitized Credit Fund Ltd - Class A,Marathon Asset Management,AR MBS,USD,True,20000*,3,9,33,2025-05-28T04:08:02+0000,Investor data requires upgraded API access
+35285,Shrewsbury River Capital CMBS Event-Driven Fund,Shrewsbury River Capital LP,AR ED,USD,True,438*,8,8,1,2025-03-12T01:14:52+0000,Investor data requires upgraded API access
+20322,Axonic Credit Opportunities Fund LP,Axonic Capital ,AR CREDIT,USD,True,Undisclosed,2,6,12,2025-07-09T04:25:22+0000,Investor data requires upgraded API access
+21587,Seer Capital Partners Fund LP,Seer Capital,AR MBS ,USD,True,1057,13,7,2,2024-11-27T21:21:02+0000,Investor data requires upgraded API access
+22484,"One William Street Capital Master Fund, Ltd.",One William Street Capital Management,AR CREDIT,USD,True,Undisclosed,0,9,11,2024-11-27T23:21:33+0000,Investor data requires upgraded API access
+36149,Hudson Cove Credit Opportunity Fund Ltd - Founders Share Class,Hudson Cove Capital Management,AR CREDIT,USD,True,Undisclosed,2,9,1,2025-06-04T10:24:26+0000,Investor data requires upgraded API access
+541904,Beach Point Securitized Credit Fund LP,Beach Point Capital Management,,USD,True,,0,6,26,2025-03-18T06:13:59+0000,Investor data requires upgraded API access
+10208,Silver Point Capital Fund LP,Silver Point Capital,AR DISS DNLPER SS,USD,True,Undisclosed,1,16,8,2025-02-28T11:36:32+0000,Investor data requires upgraded API access
+35596,Mill Hill Credit Opportunities Master Fund,Mill Hill Capital,AR CREDIT,USD,True,Undisclosed,1,6,4,2025-06-11T08:13:51+0000,Investor data requires upgraded API access
+14639,Waterfall Victoria Fund LP,Waterfall Asset Management,AR FI,USD,True,,0,4,10,2024-11-27T22:21:25+0000,Investor data requires upgraded API access
+54593,Third Point Structured Credit Opportunities Onshore Fund,Third Point,AR FI DNLPER ON,USD,True,,2,6,18,2024-11-27T22:00:13+0000,Investor data requires upgraded API access
+21267,Napier Park Eton Fund Ltd - Class A,Napier Park Global Capital,EH CREDIT$,USD,True,Undisclosed,1,5,21,2024-12-23T09:05:50+0000,Investor data requires upgraded API access
+34780,"STS Master Fund, Ltd. - Class I",Deer Park Road Management Company,AR FI,USD,True,Undisclosed,0,6,7,2024-11-27T23:02:11+0000,Investor data requires upgraded API access
+52135,PCAM Liquid Alternative Credit Fund - Class A1 USD,Prime Capital,IH ABL,USD,True,,6,2,15,2024-11-27T23:05:49+0000,Investor data requires upgraded API access
+82971,Magnetar Structured Credit Fund,Magnetar Capital,AR CREDIT,USD,True,,1,1,19,2024-11-27T23:21:31+0000,Investor data requires upgraded API access
+45660,Bramshill Structured Products Fund,Bramshill Investments,AR CREDIT,USD,True,,2,3,8,2024-11-27T23:25:36+0000,Investor data requires upgraded API access
+20321,Varadero International  Ltd - Tranche 1,Varadero Capital ,AR FI,USD,True,1800*,1,9,8,2024-11-27T23:10:10+0000,Investor data requires upgraded API access
