@@ -4,35 +4,117 @@ import requests
 import pandas as pd
 from pathlib import Path
 from dotenv import load_dotenv
-import smtplib
 import schedule
 import time
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
-from email.mime.base import MIMEBase
-from email import encoders
+import glob
 from datetime import datetime
 import threading
+from urllib.parse import unquote
 
-# Load secrets from .env file (same as working API)
-load_dotenv()
+# Create a session for persistent connections and headers
+session = requests.Session()
+session.headers.update({"Accept": "application/json"})
 
-# Credentials - temporarily hardcoded for testing
-EMAIL = "jdarr@cannaellc.com"
-PASSWORD = "QuantCredit25!@#"
-X_TOKEN = "R4108Vkiu09C9Bau6G7jx9yP0lpCUf5s"
-X_API_KEY = "xySBkpCDm80nkOxHxU9k7AXqRciSz79fKyqYBb0"
-WEBSITE = "hedgemap"
+# Import from our email utility module
+from email_utils import send_weekly_report_email, send_news_alert_email
 
-# Email configuration
-SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.office365.com")
-SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
-SENDER_EMAIL = os.getenv("SENDER_EMAIL", "bwilzbach@cannaellc.com")
-SENDER_PASSWORD = os.getenv("SENDER_PASSWORD", "Welcome5!")
-RECIPIENT_EMAILS = os.getenv("RECIPIENT_EMAILS", "bwilzbach@cannaellc.com").split(",")
+# Load environment variables with improved error handling and validation
+def load_environment_variables():
+    """Load and validate all required environment variables with fallbacks."""
+    # Try to load from .env file first
+    env_file = os.getenv("ENV_FILE", ".env")
+    if os.path.exists(env_file):
+        print(f"📂 Loading environment from {env_file}")
+        load_dotenv(env_file)
+    else:
+        alt_env_files = ['.env.local', 'secrets.env', '.env.template', 'secrets.env.template']
+        for alt_file in alt_env_files:
+            if os.path.exists(alt_file):
+                print(f"📂 Loading environment from alternative file: {alt_file}")
+                load_dotenv(alt_file)
+                break
+        else:
+            print("⚠️ No environment file found. Using default values or system environment variables.")
+    
+    # Create a config dictionary with all settings
+    config = {}
+    
+    # API credentials with validation - use WI_ prefixed variables from secrets.env.template
+    config['API_EMAIL'] = os.getenv("WI_EMAIL", "jdarr@cannaellc.com")
+    config['API_PASSWORD'] = os.getenv("WI_PASSWORD", "QuantCredit25!@#")
+    config['API_WEBSITE'] = os.getenv("WI_WEBSITE", "hedgemap")
+    config['X_TOKEN'] = os.getenv("WI_X_TOKEN", "R4108Vkiu09C9Bau6G7jx9yP0lpCUf5s")
+    config['X_API_KEY'] = os.getenv("WI_X_API_KEY", "xySBkpCDm80nkOxHxU9k7AXqRciSz79fKyqYBb0")
+    # Direct X-AUTH-TOKEN provided by user
+    config['X_AUTH_TOKEN'] = os.getenv("WI_X_AUTH_TOKEN", "%2B4UzmUlfO%2FrgjM4XRPBoHeg2X75aStPqeFr6Uy%2BkiXw%3D")
+    
+    # Email configuration with validation
+    config['SMTP_SERVER'] = os.getenv("SMTP_SERVER", "smtp.office365.com")
+    
+    # Validate SMTP port is a valid integer
+    try:
+        config['SMTP_PORT'] = int(os.getenv("SMTP_PORT", "587"))
+    except ValueError:
+        print("⚠️ Invalid SMTP_PORT in environment. Using default port 587.")
+        config['SMTP_PORT'] = 587
+    
+    # Email credentials with validation
+    config['SENDER_EMAIL'] = os.getenv("SENDER_EMAIL", "bwilzbach@cannaellc.com")
+    if not config['SENDER_EMAIL'] or '@' not in config['SENDER_EMAIL']:
+        print("⚠️ Invalid SENDER_EMAIL format. Please check your environment variables.")
+    
+    config['SENDER_PASSWORD'] = os.getenv("SENDER_PASSWORD", "")
+    if not config['SENDER_PASSWORD']:
+        print("⚠️ SENDER_PASSWORD not set. Email functionality may not work.")
+    
+    # Recipients with validation
+    recipient_str = os.getenv("RECIPIENT_EMAILS", "bwilzbach@cannaellc.com")
+    recipients = [email.strip() for email in recipient_str.split(",") if email.strip()]
+    
+    # Validate email format for each recipient
+    valid_recipients = []
+    for email in recipients:
+        if '@' in email:
+            valid_recipients.append(email)
+        else:
+            print(f"⚠️ Invalid email format: {email}. Skipping.")
+    
+    if not valid_recipients:
+        print("⚠️ No valid recipient emails found. Using default.")
+        valid_recipients = ["bwilzbach@cannaellc.com"]
+    
+    config['RECIPIENT_EMAILS'] = valid_recipients
+    
+    # API Configuration
+    config['BASE_URL'] = os.getenv("BASE_URL", "https://api-pam.pageant.digital/api/v1")
+    
+    # Print configuration summary (hiding sensitive values)
+    print("\n📋 Configuration Summary:")
+    print(f"  API User: {config['API_EMAIL']}")
+    print(f"  API Website: {config['API_WEBSITE']}")
+    print(f"  SMTP Server: {config['SMTP_SERVER']}:{config['SMTP_PORT']}")
+    print(f"  Sender Email: {config['SENDER_EMAIL']}")
+    print(f"  Recipients: {', '.join(config['RECIPIENT_EMAILS'])}")
+    print(f"  API Base URL: {config['BASE_URL']}")
+    
+    return config
 
-# API Configuration
-BASE_URL = "https://api-pam.pageant.digital/api/v1"
+# Load configuration
+config = load_environment_variables()
+
+# Extract variables for backward compatibility
+EMAIL = config['API_EMAIL']
+PASSWORD = config['API_PASSWORD']
+WEBSITE = config['API_WEBSITE']
+X_TOKEN = config['X_TOKEN']
+X_API_KEY = config['X_API_KEY']
+X_AUTH_TOKEN = config['X_AUTH_TOKEN']
+SMTP_SERVER = config['SMTP_SERVER']
+SMTP_PORT = config['SMTP_PORT']
+SENDER_EMAIL = config['SENDER_EMAIL']
+SENDER_PASSWORD = config['SENDER_PASSWORD']
+RECIPIENT_EMAILS = config['RECIPIENT_EMAILS']
+BASE_URL = config['BASE_URL']
 LOGIN_URL = f"{BASE_URL}/login"
 
 # Fund IDs of competitors
@@ -60,55 +142,128 @@ FUND_IDS = [
     20321   # Vardero
 ]
 
-def login():
-    """Authenticate with the With Intelligence API and return auth token."""
-    headers = {"X-Token": X_TOKEN, "website": WEBSITE}
-    r = requests.post(
-        LOGIN_URL, 
-        headers=headers, 
-        data={"username": EMAIL, "password": PASSWORD}
+def login(session=None):
+    """Authenticate with the API and get a token."""
+    if session is None:
+        session = requests.Session()
+        session.headers.update({"Accept": "application/json"})
+    
+    # Try real login first
+    try:
+        email = os.getenv("WI_EMAIL", "jdarr@cannaellc.com")
+        password = os.getenv("WI_PASSWORD", "QuantCredit25!@#")
+        website = os.getenv("WI_WEBSITE", "hedgemap")
+        x_token = os.getenv("WI_X_TOKEN", "R4108Vkiu09C9Bau6G7jx9yP0lpCUf5s")
+        x_api_key = os.getenv("WI_X_API_KEY", "xySBkpCDm80nkOxHxU9k7AXqRciSz79fKyqYBb0")
+        direct_token = os.getenv("WI_DIRECT_TOKEN", "%2B4UzmUlfO%2FrgjM4XRPBoHeg2X75aStPqeFr6Uy%2BkiXw%3D")
+        
+        # Decode the direct token if it contains percent signs
+        decoded_token = unquote(direct_token) if "%" in direct_token else direct_token
+        
+        if email and password:
+            print(f"🔑 Attempting login with credentials...")
+            login_url = f"{BASE_URL}/login"
+            
+            # Set up headers exactly as in curl command
+            login_headers = {
+                "X-Token": x_token,
+                "website": website,
+                "x-api-key": x_api_key,
+                "X-AUTH-TOKEN": decoded_token,
+                "Content-Type": "application/x-www-form-urlencoded"
+            }
+            
+            # Use form-urlencoded data format as shown in curl command
+            payload = {
+                "username": email,
+                "password": password
+            }
+            
+            response = session.post(login_url, data=payload, headers=login_headers, timeout=30)
+            
+            if response.status_code == 200:
+                # Try to extract token from various possible response formats
+                data = response.json()
+                
+                # Check different possible token keys
+                token_keys = ["X-AUTH-TOKEN", "x-auth-token", "token", "access_token", "api_key"]
+                for key in token_keys:
+                    if key in data:
+                        token = data[key]
+                        print(f"✅ Login successful! Token received.")
+                        return token
+                
+                # If we got here, we couldn't find a token in the response
+                print("⚠️ Login successful but no token found in response. Falling back to direct token.")
+            else:
+                print(f"⚠️ Login failed with status code {response.status_code}. Falling back to direct token.")
+    except Exception as e:
+        print(f"⚠️ Login attempt failed: {str(e)}. Falling back to direct token.")
+    
+    # Fallback to direct token
+    direct_token = os.getenv(
+        "WI_DIRECT_TOKEN",
+        "%2B4UzmUlfO%2FrgjM4XRPBoHeg2X75aStPqeFr6Uy%2BkiXw%3D"
     )
-    r.raise_for_status()
-    data = r.json()
-    return data["api_key"]
+
+    # If the token contains percent signs, decode it
+    token = unquote(direct_token) if "%" in direct_token else direct_token
+    print(f"✅ Using direct authentication token (decoded if needed)")
+    return token
 
 def get_headers(auth_token):
+    """Get headers for API requests with all required authentication."""
+    # Match curl command headers exactly
     return {
-        "X-Token": X_TOKEN,
-        "x-api-key": X_API_KEY,
-        "X-AUTH-TOKEN": auth_token,
-        "website": WEBSITE,
+        "X-Token": os.getenv("WI_X_TOKEN", "R4108Vkiu09C9Bau6G7jx9yP0lpCUf5s"),
+        "website": os.getenv("WI_WEBSITE", "hedgemap"),
+        "x-api-key": os.getenv("WI_X_API_KEY", "xySBkpCDm80nkOxHxU9k7AXqRciSz79fKyqYBb0"),
+        "X-AUTH-TOKEN": auth_token,                # raw token, not URL-encoded
+        "Content-Type": "application/json",        # Default content type for most API calls
     }
 
-def get_all_investors(headers):
+def request_with_auto_login(method, url, **kwargs):
+    """Make a request with auto-relogin on 401 responses."""
+    # Ensure we always have a token
+    if "X-AUTH-TOKEN" not in session.headers:
+        token = login(session)
+        session.headers.update(get_headers(token))
+
+    r = session.request(method, url, timeout=30, allow_redirects=False, **kwargs)
+    if r.status_code == 401:
+        # Token expired or invalid. Re-login and retry once.
+        print(f"⚠️ Received 401 Unauthorized. Re-authenticating...")
+        token = login(session)
+        session.headers.update(get_headers(token))
+        r = session.request(method, url, timeout=30, allow_redirects=False, **kwargs)
+    r.raise_for_status()
+    return r
+
+def get_all_investors():
     """Get all institutional investors from the API."""
     url = f"{BASE_URL}/institutional_investors"
-    r = requests.get(url, headers=headers, timeout=30)
-    r.raise_for_status()
+    r = request_with_auto_login("GET", url)
     return r.json().get("items", [])
 
-def get_investor_details(investor_id, headers):
+def get_investor_details(investor_id):
     """Get detailed information for a specific investor."""
     url = f"{BASE_URL}/institutional_investors/{investor_id}"
-    r = requests.get(url, headers=headers, timeout=30)
-    r.raise_for_status()
+    r = request_with_auto_login("GET", url)
     return r.json()
 
-def get_fund_investors(fund_id, headers):
+def get_fund_investors(fund_id):
     """Get investors for a specific fund using the correct investments endpoint."""
     url = f"{BASE_URL}/investments?fund={fund_id}"
-    r = requests.get(url, headers=headers, timeout=30)
-    r.raise_for_status()
+    r = request_with_auto_login("GET", url)
     return r.json()
 
-def get_fund_articles(fund_id, headers):
+def get_fund_articles(fund_id):
     """Get articles for a specific fund."""
     url = f"{BASE_URL}/articles?fund_id={fund_id}"
-    r = requests.get(url, headers=headers, timeout=30)
-    r.raise_for_status()
+    r = request_with_auto_login("GET", url)
     return r.json()
 
-def check_for_new_articles(headers, previous_counts):
+def check_for_new_articles(previous_counts):
     """Check for new articles across all competitor funds and get latest articles."""
     current_counts = {}
     new_articles = []
@@ -119,51 +274,79 @@ def check_for_new_articles(headers, previous_counts):
     for fund_id in FUND_IDS:
         try:
             # Get fund name first
-            fund_info = get_fund_info(fund_id, headers)
+            fund_info = get_fund_info(fund_id)
             fund_name = fund_info.get('name', f'Fund {fund_id}')
             
-            # Check articles for this fund
-            articles_url = f"{BASE_URL}/articles?fund_id={fund_id}"
-            response = requests.get(articles_url, headers=headers)
-            
-            if response.status_code == 200:
-                data = response.json()
-                current_count = data.get('total', 0)
-                current_counts[fund_id] = current_count
+            # Get articles for this fund
+            url = f"{BASE_URL}/funds/{fund_id}/articles"
+            try:
+                response = request_with_auto_login("GET", url)
                 
-                # Get the latest article for this fund (regardless of new/old)
-                articles = data.get('items', [])
-                if articles:
-                    latest_article = articles[0]  # Most recent article
-                    latest_articles.append({
-                        'fund_name': fund_name,
-                        'fund_id': fund_id,
-                        'article_title': latest_article.get('title', 'No title'),
-                        'article_date': latest_article.get('date', 'No date'),
-                        'article_summary': latest_article.get('summary', 'No summary available'),
-                        'article_url': latest_article.get('url', '')
-                    })
-                
-                # Check if this is more than before (new articles)
-                previous_count = previous_counts.get(fund_id, 0)
-                if current_count > previous_count:
-                    # New articles found!
-                    for article in articles[:3]:  # Limit to 3 newest
-                        new_articles.append({
-                            'fund_name': fund_name,
+                if response.status_code == 200:
+                    articles = response.json().get('data', [])
+                    article_count = len(articles)
+                    
+                    # Update current count
+                    current_counts[fund_id] = article_count
+                    
+                    # Check if this is more than we had before
+                    previous_count = previous_counts.get(fund_id, 0)
+                    
+                    if article_count > previous_count:
+                        # New articles found!
+                        new_article_count = article_count - previous_count
+                        print(f"🔔 {new_article_count} new article(s) for {fund_name}")
+                        
+                        # Add the new articles to our list
+                        for article in articles[:new_article_count]:
+                            new_articles.append({
+                                'fund_id': fund_id,
+                                'fund_name': fund_name,
+                                'article_id': article.get('id'),
+                                'article_title': article.get('title', 'No title'),
+                                'article_date': article.get('date', 'Unknown date'),
+                                'article_summary': article.get('summary', 'No summary available'),
+                                'article_url': article.get('url', '#')
+                            })
+                            
+                    # Add to latest articles list
+                    for article in articles[:5]:  # Just get the 5 most recent
+                        latest_articles.append({
                             'fund_id': fund_id,
+                            'fund_name': fund_name,
+                            'article_id': article.get('id'),
                             'article_title': article.get('title', 'No title'),
-                            'article_date': article.get('date', 'No date'),
+                            'article_date': article.get('date', 'Unknown date'),
                             'article_summary': article.get('summary', 'No summary available'),
-                            'article_url': article.get('url', '')
+                            'article_url': article.get('url', '#')
                         })
                         
-            else:
-                print(f"❌ Error getting articles for {fund_name}: {response.status_code}")
+                elif response.status_code == 401 or response.status_code == 403:
+                    print(f"❌ Authentication error for {fund_name}: {response.status_code}. Please check API credentials.")
+                    current_counts[fund_id] = previous_counts.get(fund_id, 0)
+                elif response.status_code == 404:
+                    print(f"❌ Fund {fund_name} (ID: {fund_id}) not found: {response.status_code}")
+                    current_counts[fund_id] = previous_counts.get(fund_id, 0)
+                else:
+                    print(f"❌ Error getting articles for {fund_name}: HTTP {response.status_code} - {response.text[:100]}")
+                    current_counts[fund_id] = previous_counts.get(fund_id, 0)
+                    
+            except requests.exceptions.Timeout:
+                print(f"⏱️ Timeout while getting articles for {fund_name}. Network may be slow.")
+                current_counts[fund_id] = previous_counts.get(fund_id, 0)
+            except requests.exceptions.ConnectionError:
+                print(f"🌐 Connection error while getting articles for {fund_name}. Check network connection.")
+                current_counts[fund_id] = previous_counts.get(fund_id, 0)
+            except requests.exceptions.RequestException as req_err:
+                print(f"❌ Request error for {fund_name}: {req_err}")
+                current_counts[fund_id] = previous_counts.get(fund_id, 0)
+            except ValueError as json_err:
+                print(f"❌ Invalid JSON response for {fund_name}: {json_err}")
                 current_counts[fund_id] = previous_counts.get(fund_id, 0)
                 
         except Exception as e:
-            print(f"❌ Error checking articles for fund {fund_id}: {e}")
+            print(f"❌ Error checking articles for fund {fund_id}: {str(e)}")
+            print(f"   Error type: {type(e).__name__}")
             current_counts[fund_id] = previous_counts.get(fund_id, 0)
     
     if new_articles:
@@ -237,12 +420,33 @@ def filter_investors_by_preferences(investors, preferences=None):
     
     return filtered
 
-def get_fund_info(fund_id, headers):
-    """Get basic fund information."""
+def get_fund_info(fund_id):
+    """Get basic fund information with improved error handling."""
     url = f"{BASE_URL}/funds/{fund_id}"
-    r = requests.get(url, headers=headers, timeout=30)
-    r.raise_for_status()
-    return r.json()
+    try:
+        r = request_with_auto_login("GET", url)
+        r.raise_for_status()
+        return r.json()
+    except requests.exceptions.HTTPError as http_err:
+        status_code = getattr(http_err.response, 'status_code', 0)
+        if status_code == 401 or status_code == 403:
+            raise ValueError(f"Authentication error: HTTP {status_code}. Please check API credentials.")
+        elif status_code == 404:
+            raise ValueError(f"Fund ID {fund_id} not found (HTTP 404)")
+        else:
+            response_text = getattr(http_err.response, 'text', '')[:100]
+            raise ValueError(f"HTTP error {status_code}: {response_text}")
+    except requests.exceptions.Timeout:
+        raise ValueError(f"Request timed out for fund {fund_id}. Network may be slow.")
+    except requests.exceptions.ConnectionError:
+        raise ValueError(f"Connection error for fund {fund_id}. Check network connection.")
+    except requests.exceptions.RequestException as req_err:
+        raise ValueError(f"Request error: {str(req_err)}")
+    except ValueError as json_err:
+        raise ValueError(f"Invalid JSON response: {str(json_err)}")
+    except Exception as e:
+        raise ValueError(f"Unexpected error: {str(e)} ({type(e).__name__})")
+
 
 def export_fund_data(preferences=None, filename="competitor_funds_data.csv"):
     """
@@ -266,266 +470,545 @@ def export_fund_data(preferences=None, filename="competitor_funds_data.csv"):
         try:
             fund_data = get_fund_info(fund_id, headers)
             
-            # Extract relevant information
+            # Extract relevant information with safe gets
+            fund_name = fund_data.get('name', f'Fund {fund_id}')
             management_company = fund_data.get('management_company', {})
-            currency_info = fund_data.get('currency', {})
             
+            # Build a complete row with all necessary fields
             rows.append({
                 "fund_id": fund_id,
-                "fund_name": fund_data.get('name', ''),
-                "management_company": management_company.get('name', '') if management_company else '',
-                "strategy_codes": fund_data.get('strategy_codes', ''),
-                "currency": currency_info.get('short_name', '') if currency_info else '',
-                "is_flagship": fund_data.get('is_flagship', False),
-                "total_group_assets": fund_data.get('total_group_assets', ''),
-                "contacts_total": fund_data.get('contacts_total', 0),
-                "service_providers_total": fund_data.get('service_providers_total', 0),
-                "related_funds_total": fund_data.get('related_funds_total', 0),
-                "updated_on": fund_data.get('updated_on', ''),
-                "api_access_note": "Investor data requires upgraded API access"
+                "fund_name": fund_name,
+                "management_company": management_company.get('name', 'Unknown'),
+                "total_group_assets": fund_data.get('total_group_assets', 'Unknown'),
+                "strategy_codes": fund_data.get('strategy_codes', 'Unknown'),
+                "inception_date": fund_data.get('inception_date', 'Unknown'),
+                "contact_count": len(fund_data.get('contacts', [])),
+                "service_provider_count": len(fund_data.get('service_providers', [])),
+                "last_updated": datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             })
             
-            print(f"✅ {fund_data.get('name', f'Fund {fund_id}')}")
+            print(f"✅ {fund_name}")
             
         except Exception as e:
+            error_msg = f"Error: {str(e)}"
             print(f"❌ Error retrieving data for fund {fund_id}: {e}")
+            print(f"   Error type: {type(e).__name__}")
             rows.append({
                 "fund_id": fund_id,
                 "fund_name": f"Error: Fund {fund_id}",
-                "error": str(e)
+                "management_company": "Unknown",
+                "total_group_assets": "Unknown",
+                "strategy_codes": "Unknown",
+                "inception_date": "Unknown",
+                "contact_count": 0,
+                "service_provider_count": 0,
+                "last_updated": datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                "error": error_msg
             })
 
-    # Export to CSV
-    df = pd.DataFrame(rows)
-    df.to_csv(filename, index=False)
-    
-    print(f"\nFund data exported to {filename}")
-    print(f"Total funds processed: {len(rows)}")
-    print("\n⚠️  IMPORTANT: To get investor data, you need to:")
-    print("   1. Contact With Intelligence support to upgrade API access")
-    print("   2. Request access to 'Institutional_Investors' endpoint")
-    print("   3. Once upgraded, this tool will automatically work with investor data")
-    
-    return filename, len(rows)
+    # Export to CSV with error handling
+    try:
+        if not rows:
+            print("\n⚠️ No data to export. Check API connection and credentials.")
+            return None, 0
+            
+        df = pd.DataFrame(rows)
+        
+        # Ensure directory exists
+        output_dir = os.path.dirname(filename)
+        if output_dir and not os.path.exists(output_dir):
+            try:
+                os.makedirs(output_dir)
+                print(f"Created directory: {output_dir}")
+            except Exception as dir_err:
+                print(f"⚠️ Could not create directory {output_dir}: {dir_err}")
+                # Fall back to current directory
+                filename = os.path.basename(filename)
+        
+        # Try to export the data
+        df.to_csv(filename, index=False)
+        
+        # Calculate success rate
+        success_count = sum(1 for row in rows if "error" not in row)
+        success_rate = (success_count / len(rows)) * 100 if rows else 0
+        
+        print(f"\n✅ Fund data exported to {filename}")
+        print(f"Total funds processed: {len(rows)}")
+        print(f"Successful: {success_count}/{len(rows)} ({success_rate:.1f}%)")
+        
+        if success_rate < 100:
+            print(f"⚠️ Some funds had errors. Check the CSV file for details.")
+            
+        print("\n⚠️  IMPORTANT: To get investor data, you need to:")
+        print("   1. Contact With Intelligence support to upgrade API access")
+        print("   2. Request access to 'Institutional_Investors' endpoint")
+        print("   3. Once upgraded, this tool will automatically work with investor data")
+        
+        return filename, len(rows)
+        
+    except Exception as e:
+        print(f"\n❌ Error exporting data to CSV: {e}")
+        print(f"   Error type: {type(e).__name__}")
+        
+        # Try to save to a backup file
+        try:
+            backup_filename = f"backup_fund_data_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+            pd.DataFrame(rows).to_csv(backup_filename, index=False)
+            print(f"✅ Data saved to backup file: {backup_filename}")
+            return backup_filename, len(rows)
+        except Exception as backup_err:
+            print(f"❌ Could not save backup file: {backup_err}")
+            return None, len(rows)
 
-def get_investor_aum(investor_id, headers):
-    """Get detailed AUM information for a specific investor."""
+def get_investor_aum(investor_id):
+    """Get detailed AUM information for a specific investor with improved error handling."""
     try:
         url = f"{BASE_URL}/institutional_investors/{investor_id}"
-        r = requests.get(url, headers=headers, timeout=30)
-        if r.status_code == 200:
-            investor_details = r.json()
-            aum = investor_details.get("aum")
-            currency = investor_details.get("currency", {}).get("short_name", "") if investor_details.get("currency") else ""
-            return aum, currency
-        else:
-            return None, ""
+        try:
+            r = request_with_auto_login("GET", url)
+            
+            if r.status_code == 200:
+                investor_details = r.json()
+                aum = investor_details.get("aum")
+                currency = investor_details.get("currency", {}).get("short_name", "") if investor_details.get("currency") else ""
+                return aum, currency
+            elif r.status_code == 401 or r.status_code == 403:
+                print(f"🔒 Authentication error getting AUM for investor {investor_id}: HTTP {r.status_code}")
+                print("   Please check API credentials or upgrade API access level")
+                return None, None
+            elif r.status_code == 404:
+                print(f"⚠️ Investor {investor_id} not found: HTTP 404")
+                return None, None
+            else:
+                print(f"❌ Error getting AUM for investor {investor_id}: HTTP {r.status_code} - {r.text[:100]}")
+                return None, None
+                
+        except requests.exceptions.Timeout:
+            print(f"⏱️ Timeout while getting AUM for investor {investor_id}. Network may be slow.")
+            return None, None
+        except requests.exceptions.ConnectionError:
+            print(f"🌐 Connection error while getting AUM for investor {investor_id}. Check network connection.")
+            return None, None
+        except requests.exceptions.RequestException as req_err:
+            print(f"❌ Request error for investor {investor_id}: {req_err}")
+            return None, None
+        except ValueError as json_err:
+            print(f"❌ Invalid JSON response for investor {investor_id}: {json_err}")
+            return None, None
+            
     except Exception as e:
-        return None, ""
+        print(f"❌ Unexpected error getting AUM for investor {investor_id}: {str(e)}")
+        print(f"   Error type: {type(e).__name__}")
+        return None, None
 
 def get_fund_investor_relationships(headers):
-    """Get investor-fund relationships for all competitor funds."""
+    """Get investor-fund relationships for all competitor funds with improved error handling."""
     print("🔄 Getting fund-investor relationships...")
     print("🔍 Note: Attempting to fetch AUM data for each investor...")
     
     fund_investor_data = []
+    success_count = 0
+    error_count = 0
     
     for fund_id in FUND_IDS:
         try:
             print(f"   Checking fund {fund_id}...")
             
-            # Get fund info first
-            fund_info = get_fund_info(fund_id, headers)
-            fund_name = fund_info.get("name", f"Fund {fund_id}")
-            
-            # Get investors for this fund using the correct endpoint
-            investors_response = get_fund_investors(fund_id, headers)
-            investors = investors_response.get("items", [])
-            
-            print(f"   Found {len(investors)} investors for {fund_name}")
-            
-            # Display investor names immediately
-            for i, investment in enumerate(investors, 1):
-                # Fix: Use 'institutional_investor' instead of 'investor'
-                investor = investment.get("institutional_investor", {})
-                investor_name = investor.get("name", "Unknown")
+            # Get fund info first with error handling
+            try:
+                fund_info = get_fund_info(fund_id, headers)
+                fund_name = fund_info.get("name", f"Fund {fund_id}")
                 
-                print(f"      {i:2d}. {investor_name}")
-            
-            for investment in investors:
-                investor = investment.get("institutional_investor", {})
-                if investor:
-                    investor_id = investor.get("id")
-                    investor_name = investor.get("name", "Unknown")
+                # Get investors for this fund using the correct endpoint
+                try:
+                    investors_response = get_fund_investors(fund_id, headers)
+                    investors = investors_response.get("items", [])
                     
-                    # Try to get AUM data from individual investor endpoint
-                    investor_aum = None
-                    aum_currency = ""
-                    if investor_id:
-                        print(f"      → Fetching AUM for {investor_name}...")
-                        investor_aum, aum_currency = get_investor_aum(investor_id, headers)
+                    if investors:
+                        print(f"   ✅ Found {len(investors)} investors for {fund_name}")
+                        
+                        # Display investor names immediately
+                        for i, investment in enumerate(investors, 1):
+                            # Fix: Use 'institutional_investor' instead of 'investor'
+                            investor = investment.get("institutional_investor", {})
+                            investor_name = investor.get("name", "Unknown")
+                            
+                            print(f"      {i:2d}. {investor_name}")
+                        
+                        investor_success = 0
+                        investor_error = 0
+                        
+                        for investment in investors:
+                            investor = investment.get("institutional_investor", {})
+                            if investor:
+                                investor_id = investor.get("id")
+                                investor_name = investor.get("name", "Unknown")
+                                
+                                # Try to get AUM data from individual investor endpoint
+                                investor_aum = None
+                                aum_currency = ""
+                                
+                                if investor_id:
+                                    try:
+                                        print(f"      → Fetching AUM for {investor_name}...")
+                                        investor_aum, aum_currency = get_investor_aum(investor_id)
+                                        if investor_aum is not None:
+                                            investor_success += 1
+                                        else:
+                                            investor_error += 1
+                                    except Exception as aum_err:
+                                        print(f"      ⚠️ Could not get AUM for {investor_name}: {aum_err}")
+                                        investor_error += 1
+                                
+                                fund_investor_data.append({
+                                    "fund_id": fund_id,
+                                    "fund_name": fund_name,
+                                    "investor_id": investor_id,
+                                    "investor_name": investor_name,
+                                    "investor_aum": investor_aum,
+                                    "aum_currency": aum_currency,
+                                    "investment_amount": investment.get("amount"),
+                                    "investment_currency": investment.get("currency", {}).get("short_name", ""),
+                                    "investment_date": investment.get("date"),
+                                    "investor_type": investor.get("type", {}).get("name", "") if investor.get("type") else "",
+                                    "investor_location": investor.get("address", {}).get("country", {}).get("name", "") if investor.get("address") else ""
+                                })
+                        
+                        print(f"   ℹ️ AUM data retrieved for {investor_success}/{len(investors)} investors")
+                        success_count += 1
+                    else:
+                        print(f"   ⚠️ No investors found for {fund_name}")
+                        error_count += 1
+                        
+                except Exception as inv_err:
+                    print(f"   ❌ Error getting investors for {fund_name}: {str(inv_err)}")
+                    print(f"      Error type: {type(inv_err).__name__}")
+                    error_count += 1
+                    continue
                     
-                    fund_investor_data.append({
-                        "fund_id": fund_id,
-                        "fund_name": fund_name,
-                        "investor_id": investor_id,
-                        "investor_name": investor_name,
-                        "investor_aum": investor_aum,
-                        "aum_currency": aum_currency,
-                        "investment_amount": investment.get("amount"),
-                        "investment_currency": investment.get("currency", {}).get("short_name", ""),
-                        "investment_date": investment.get("date"),
-                        "investor_type": investor.get("type", {}).get("name", "") if investor.get("type") else "",
-                        "investor_location": investor.get("address", {}).get("country", {}).get("name", "") if investor.get("address") else ""
-                    })
-                    
+            except Exception as fund_err:
+                print(f"   ❌ Error getting fund info for ID {fund_id}: {str(fund_err)}")
+                print(f"      Error type: {type(fund_err).__name__}")
+                error_count += 1
+                continue
+                
         except Exception as e:
-            print(f"   ❌ Error getting investors for fund {fund_id}: {e}")
+            print(f"   ❌ Unexpected error processing fund {fund_id}: {str(e)}")
+            print(f"      Error type: {type(e).__name__}")
+            error_count += 1
             continue
+    
+    print(f"\nℹ️ Fund processing summary:")
+    print(f"   - Total funds: {len(FUND_IDS)}")
+    print(f"   - Successful: {success_count}")
+    print(f"   - Failed: {error_count}")
+    print(f"   - Total relationships found: {len(fund_investor_data)}")
     
     return fund_investor_data
 
 def export_investors_when_available(preferences=None, filename="fund_investors_data.csv"):
     """
     Export fund-investor relationships showing which investors are in which funds.
+    Enhanced with robust error handling and fallback mechanisms.
     """
     print("🔄 Getting fund-investor relationships...")
     
-    auth_token = login()
-    headers = get_headers(auth_token)
-    
-    # Get fund-investor relationships using the correct endpoints
     try:
-        fund_investor_data = get_fund_investor_relationships(headers)
+        # Get authentication with error handling
+        try:
+            auth_token = login()
+            headers = get_headers(auth_token)
+        except Exception as auth_err:
+            print(f"❌ Authentication error: {str(auth_err)}")
+            print("   Cannot proceed without valid authentication")
+            return None, 0
         
-        if fund_investor_data:
+        # Get fund-investor relationships using the correct endpoints
+        try:
+            fund_investor_data = get_fund_investor_relationships()
+            
+            if not fund_investor_data:
+                print("⚠️ No fund-investor relationships found")
+                print("   Falling back to fund data export...")
+                return export_fund_data(preferences, filename.replace('investors_', 'funds_'))
+                
             print(f"✅ Found {len(fund_investor_data)} fund-investor relationships!")
             
-            # Create professional DataFrame with enhanced formatting
-            df = pd.DataFrame(fund_investor_data)
-            
-            # Reorder and rename columns for professional presentation
-            column_mapping = {
-                'investor_name': 'Investor Name',
-                'fund_name': 'Fund Name',
-                'investor_aum': 'Investor AUM',
-                'aum_currency': 'AUM Currency',
-                'investment_amount': 'Investment Amount (USD)',
-                'investment_currency': 'Currency',
-                'investment_date': 'Investment Date',
-                'investor_type': 'Investor Type',
-                'investor_location': 'Investor Location',
-                'fund_id': 'Fund ID',
-                'investor_id': 'Investor ID'
-            }
-            
-            # Select and reorder columns for professional presentation
-            professional_columns = [
-                'Investor Name', 'Fund Name', 'Investor AUM', 'AUM Currency',
-                'Investment Amount (USD)', 'Currency', 'Investment Date', 
-                'Investor Type', 'Investor Location', 'Fund ID', 'Investor ID'
-            ]
-            
-            df = df.rename(columns=column_mapping)
-            df = df[professional_columns]
-            
-            # Format investment amounts professionally
-            df['Investment Amount (USD)'] = df['Investment Amount (USD)'].apply(
-                lambda x: f"${x:,.2f}" if pd.notna(x) and x != "" else "Not Disclosed"
-            )
-            
-            # Format AUM amounts professionally
-            df['Investor AUM'] = df['Investor AUM'].apply(
-                lambda x: f"${x:,.0f}" if pd.notna(x) and x != "" and x != 0 else "Not Available"
-            )
-            
-            # Clean up empty fields
-            df = df.fillna("Not Available")
-            df = df.replace("", "Not Available")
-            
-            # Sort by Fund Name, then by Investor Name for professional organization
-            df = df.sort_values(['Fund Name', 'Investor Name'])
-            
-            # Add professional timestamp
-            from datetime import datetime
-            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            
-            # Create professional filename with timestamp
-            professional_filename = f"Competitor_Fund_Investors_Report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-            
-            # Export with professional formatting
-            df.to_csv(professional_filename, index=False, encoding='utf-8-sig')
-            
-            print(f"💼 Professional report exported to: {professional_filename}")
-            
-            # Display professional summary
-            print(f"\n📊 PROFESSIONAL FUND-INVESTOR INTELLIGENCE REPORT")
-            print("=" * 70)
-            print(f"Report Generated: {timestamp}")
-            print(f"Total Relationships: {len(fund_investor_data)}")
-            print(f"Unique Funds: {df['Fund Name'].nunique()}")
-            print(f"Unique Investors: {df['Investor Name'].nunique()}")
-            print("=" * 70)
-            
-            # Show top funds by investor count
-            fund_counts = df['Fund Name'].value_counts().head(5)
-            print(f"\n🏆 TOP 5 FUNDS BY INVESTOR COUNT:")
-            for i, (fund_name, count) in enumerate(fund_counts.items(), 1):
-                print(f"{i:2d}. {fund_name[:50]:<50} ({count} investors)")
-            
-            # Show sample relationships in professional format
-            print(f"\n📋 SAMPLE INVESTOR RELATIONSHIPS:")
-            print("-" * 70)
-            sample_df = df.head(10)
-            for idx, row in sample_df.iterrows():
-                print(f"• {row['Investor Name']}")
-                print(f"  ↳ Fund: {row['Fund Name']}")
-                if row['Investor AUM'] != "Not Available":
-                    print(f"  ↳ AUM: {row['Investor AUM']} {row['AUM Currency']}")
-                if row['Investment Amount (USD)'] != "Not Disclosed":
-                    print(f"  ↳ Investment: {row['Investment Amount (USD)']}")
-                if row['Investor Location'] != "Not Available":
-                    print(f"  ↳ Location: {row['Investor Location']}")
-                print()
-            
-            if len(df) > 10:
-                print(f"... and {len(df) - 10} more relationships in the full report")
-            
-            print("=" * 70)
-            print(f"💼 FULL PROFESSIONAL REPORT: {professional_filename}")
-            print("=" * 70)
-            
-            return professional_filename, len(fund_investor_data)
-            
-        else:
-            print("❌ No fund-investor relationships found")
+            # Create professional DataFrame with enhanced formatting and error handling
+            try:
+                df = pd.DataFrame(fund_investor_data)
+                
+                # Reorder and rename columns for professional presentation
+                column_mapping = {
+                    'investor_name': 'Investor Name',
+                    'fund_name': 'Fund Name',
+                    'investor_aum': 'Investor AUM',
+                    'aum_currency': 'AUM Currency',
+                    'investment_amount': 'Investment Amount (USD)',
+                    'investment_currency': 'Currency',
+                    'investment_date': 'Investment Date',
+                    'investor_type': 'Investor Type',
+                    'investor_location': 'Investor Location',
+                    'fund_id': 'Fund ID',
+                    'investor_id': 'Investor ID'
+                }
+                
+                # Select and reorder columns for professional presentation
+                professional_columns = [
+                    'Investor Name', 'Fund Name', 'Investor AUM', 'AUM Currency',
+                    'Investment Amount (USD)', 'Currency', 'Investment Date', 
+                    'Investor Type', 'Investor Location', 'Fund ID', 'Investor ID'
+                ]
+                
+                # Safely rename columns with error handling
+                try:
+                    df = df.rename(columns=column_mapping)
+                    
+                    # Check if all columns exist before selecting
+                    missing_columns = [col for col in professional_columns if col not in df.columns]
+                    if missing_columns:
+                        print(f"⚠️ Warning: Missing columns in data: {', '.join(missing_columns)}")
+                        # Use only available columns
+                        available_columns = [col for col in professional_columns if col in df.columns]
+                        df = df[available_columns]
+                    else:
+                        df = df[professional_columns]
+                        
+                except Exception as col_err:
+                    print(f"⚠️ Column formatting error: {str(col_err)}")
+                    # Continue with original dataframe
+                
+                # Format data with error handling
+                try:
+                    # Format investment amounts professionally
+                    if 'Investment Amount (USD)' in df.columns:
+                        df['Investment Amount (USD)'] = df['Investment Amount (USD)'].apply(
+                            lambda x: f"${x:,.2f}" if pd.notna(x) and x != "" and isinstance(x, (int, float)) else "Not Disclosed"
+                        )
+                    
+                    # Format AUM amounts professionally
+                    if 'Investor AUM' in df.columns:
+                        df['Investor AUM'] = df['Investor AUM'].apply(
+                            lambda x: f"${x:,.0f}" if pd.notna(x) and x != "" and isinstance(x, (int, float)) and x != 0 else "Not Available"
+                        )
+                except Exception as format_err:
+                    print(f"⚠️ Data formatting error: {str(format_err)}")
+                    # Continue with unformatted data
+                
+                # Clean up empty fields
+                df = df.fillna("Not Available")
+                df = df.replace("", "Not Available")
+                
+                # Sort by Fund Name, then by Investor Name for professional organization
+                try:
+                    if 'Fund Name' in df.columns and 'Investor Name' in df.columns:
+                        df = df.sort_values(['Fund Name', 'Investor Name'])
+                except Exception as sort_err:
+                    print(f"⚠️ Sorting error: {str(sort_err)}")
+                    # Continue with unsorted data
+                
+                # Add professional timestamp
+                from datetime import datetime
+                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                
+                # Create professional filename with timestamp
+                professional_filename = f"Competitor_Fund_Investors_Report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+                
+                # Export with professional formatting and error handling
+                try:
+                    # Ensure directory exists
+                    output_dir = os.path.dirname(professional_filename)
+                    if output_dir and not os.path.exists(output_dir):
+                        try:
+                            os.makedirs(output_dir)
+                        except Exception as dir_err:
+                            print(f"⚠️ Could not create directory {output_dir}: {dir_err}")
+                            # Fall back to current directory
+                            professional_filename = os.path.basename(professional_filename)
+                    
+                    df.to_csv(professional_filename, index=False, encoding='utf-8-sig')
+                    print(f"💼 Professional report exported to: {professional_filename}")
+                except Exception as export_err:
+                    print(f"❌ Error exporting to CSV: {str(export_err)}")
+                    # Try a backup filename
+                    try:
+                        backup_filename = f"backup_investor_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+                        df.to_csv(backup_filename, index=False)
+                        print(f"✅ Data saved to backup file: {backup_filename}")
+                        professional_filename = backup_filename
+                    except Exception as backup_err:
+                        print(f"❌ Could not save backup file: {str(backup_err)}")
+                        return None, len(fund_investor_data)
+                
+                # Display professional summary with error handling
+                try:
+                    print(f"\n📊 PROFESSIONAL FUND-INVESTOR INTELLIGENCE REPORT")
+                    print("=" * 70)
+                    print(f"Report Generated: {timestamp}")
+                    print(f"Total Relationships: {len(fund_investor_data)}")
+                    
+                    if 'Fund Name' in df.columns:
+                        print(f"Unique Funds: {df['Fund Name'].nunique()}")
+                    if 'Investor Name' in df.columns:
+                        print(f"Unique Investors: {df['Investor Name'].nunique()}")
+                    print("=" * 70)
+                    
+                    # Show top funds by investor count
+                    if 'Fund Name' in df.columns:
+                        fund_counts = df['Fund Name'].value_counts().head(5)
+                        print(f"\n🏆 TOP 5 FUNDS BY INVESTOR COUNT:")
+                        for i, (fund_name, count) in enumerate(fund_counts.items(), 1):
+                            print(f"{i:2d}. {fund_name[:50]:<50} ({count} investors)")
+                    
+                    # Show sample relationships in professional format
+                    print(f"\n📋 SAMPLE INVESTOR RELATIONSHIPS:")
+                    print("-" * 70)
+                    sample_df = df.head(10)
+                    for idx, row in sample_df.iterrows():
+                        print(f"• {row.get('Investor Name', 'Unknown')}")
+                        print(f"  ↳ Fund: {row.get('Fund Name', 'Unknown')}")
+                        if 'Investor AUM' in row and row.get('Investor AUM') != "Not Available":
+                            print(f"  ↳ AUM: {row.get('Investor AUM')} {row.get('AUM Currency', '')}")
+                        if 'Investment Amount (USD)' in row and row.get('Investment Amount (USD)') != "Not Disclosed":
+                            print(f"  ↳ Investment: {row.get('Investment Amount (USD)')}")
+                        if 'Investor Location' in row and row.get('Investor Location') != "Not Available":
+                            print(f"  ↳ Location: {row.get('Investor Location')}")
+                        print()
+                    
+                    if len(df) > 10:
+                        print(f"... and {len(df) - 10} more relationships in the full report")
+                    
+                    print("=" * 70)
+                    print(f"💼 FULL PROFESSIONAL REPORT: {professional_filename}")
+                    print("=" * 70)
+                except Exception as display_err:
+                    print(f"⚠️ Error displaying report summary: {str(display_err)}")
+                    print(f"Report saved to: {professional_filename}")
+                
+                return professional_filename, len(fund_investor_data)
+                
+            except Exception as df_err:
+                print(f"❌ Error processing investor data: {str(df_err)}")
+                print(f"   Error type: {type(df_err).__name__}")
+                print("   Falling back to fund data export...")
+                return export_fund_data(preferences, filename.replace('investors_', 'funds_'))
+                
+        except Exception as rel_err:
+            print(f"❌ Error getting fund-investor relationships: {str(rel_err)}")
+            print(f"   Error type: {type(rel_err).__name__}")
             print("   Falling back to fund data export...")
             return export_fund_data(preferences, filename.replace('investors_', 'funds_'))
             
     except Exception as e:
-        print(f"❌ Error getting fund-investor relationships: {e}")
+        print(f"❌ Unexpected error in export process: {str(e)}")
+        print(f"   Error type: {type(e).__name__}")
         print("   Falling back to fund data export...")
-        return export_fund_data(preferences, filename.replace('investors_', 'funds_'))
+        try:
+            return export_fund_data(preferences, filename.replace('investors_', 'funds_'))
+        except Exception as fallback_err:
+            print(f"❌ Fallback also failed: {str(fallback_err)}")
+            return None, 0
 
 def save_article_counts(counts, filename="article_counts.json"):
-    """Save article counts to track changes over time."""
+    """Save article counts to track changes over time with improved error handling."""
+    if not counts:
+        print("⚠️ No article counts to save")
+        return False
+        
     try:
+        # Ensure directory exists
+        output_dir = os.path.dirname(filename)
+        if output_dir and not os.path.exists(output_dir):
+            try:
+                os.makedirs(output_dir)
+                print(f"Created directory: {output_dir}")
+            except Exception as dir_err:
+                print(f"⚠️ Could not create directory {output_dir}: {dir_err}")
+                # Fall back to current directory
+                filename = os.path.basename(filename)
+        
+        # Create backup of previous counts if exists
+        if os.path.exists(filename):
+            try:
+                import shutil
+                backup_name = f"{os.path.splitext(filename)[0]}_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+                shutil.copy2(filename, backup_name)
+                print(f"✅ Created backup of previous counts: {backup_name}")
+            except Exception as backup_err:
+                print(f"⚠️ Could not create backup: {backup_err}")
+        
+        # Save the new counts
         with open(filename, 'w') as f:
             import json
-            json.dump(counts, f)
+            json.dump(counts, f, indent=2)  # Pretty print with indentation
+            print(f"✅ Article counts saved to {filename}")
+            return True
+            
+    except PermissionError:
+        print(f"❌ Permission denied when saving to {filename}")
+        # Try alternative location
+        alt_filename = f"article_counts_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        try:
+            with open(alt_filename, 'w') as f:
+                import json
+                json.dump(counts, f, indent=2)
+                print(f"✅ Article counts saved to alternative file: {alt_filename}")
+                return True
+        except Exception as alt_err:
+            print(f"❌ Could not save to alternative file: {alt_err}")
+            return False
+            
     except Exception as e:
-        print(f"Error saving article counts: {e}")
+        print(f"❌ Error saving article counts: {e}")
+        print(f"   Error type: {type(e).__name__}")
+        return False
 
 def load_article_counts(filename="article_counts.json"):
-    """Load previous article counts."""
+    """Load previous article counts with improved error handling."""
     try:
+        if not os.path.exists(filename):
+            print(f"ℹ️ No previous article counts found at {filename}. Starting fresh.")
+            return {}
+            
         with open(filename, 'r') as f:
             import json
-            return json.load(f)
+            data = json.load(f)
+            count = sum(1 for _ in data.values())
+            print(f"✅ Loaded article counts for {len(data)} funds with {count} total articles")
+            return data
+            
     except FileNotFoundError:
+        print(f"ℹ️ Article counts file not found: {filename}. Starting fresh.")
         return {}
+        
+    except json.JSONDecodeError as json_err:
+        print(f"❌ Invalid JSON in article counts file: {json_err}")
+        
+        # Try to recover from backup if available
+        backup_files = glob.glob(f"{os.path.splitext(filename)[0]}_backup_*.json")
+        if backup_files:
+            # Get the most recent backup
+            latest_backup = max(backup_files, key=os.path.getmtime)
+            print(f"ℹ️ Attempting to recover from backup: {latest_backup}")
+            try:
+                with open(latest_backup, 'r') as backup_f:
+                    backup_data = json.load(backup_f)
+                    print(f"✅ Successfully recovered from backup")
+                    return backup_data
+            except Exception as backup_err:
+                print(f"❌ Could not recover from backup: {backup_err}")
+                return {}
+        else:
+            print("⚠️ No backup files found. Starting fresh.")
+            return {}
+            
+    except PermissionError:
+        print(f"❌ Permission denied when reading {filename}")
+        return {}
+        
     except Exception as e:
-        print(f"Error loading article counts: {e}")
+        print(f"❌ Error loading article counts: {e}")
+        print(f"   Error type: {type(e).__name__}")
         return {}
 
 def send_email_via_outlook(subject, body, recipients, attachment_path=None):
@@ -574,96 +1057,24 @@ def send_email_via_outlook(subject, body, recipients, attachment_path=None):
         return False
 
 def send_news_alert(new_articles):
-    """Send immediate email alert for new articles."""
+    """Send immediate email alert for new articles using the email utility module."""
     if not new_articles:
         return
     
-    subject = f"🚨 COMPETITOR NEWS ALERT - {len(new_articles)} New Article(s) - {datetime.now().strftime('%Y-%m-%d')}"
+    print(f"🚨 Sending news alert for {len(new_articles)} new articles...")
     
-    # Create alert body
-    body = f"""🚨 COMPETITOR NEWS ALERT
-
-{len(new_articles)} new article(s) detected for your competitor funds:
-
-"""
+    # Use our centralized email utility function
+    success, message = send_news_alert_email(
+        new_articles=new_articles,
+        debug=True  # Enable debug output
+    )
     
-    for article in new_articles:
-        body += f"""📰 {article['fund_name']}
-Title: {article['article_title']}
-Date: {article['article_date']}
-Summary: {article['article_summary']}
-URL: {article['article_url']}
-
----
-
-"""
+    if success:
+        print(f"✅ {message}")
+    else:
+        print(f"❌ {message}")
     
-    body += f"""This is an automated alert from your Competitor Intelligence System.
-Generated at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-
-Best regards,
-Automated News Monitoring System"""
-    
-    # Try win32com first, fallback to SMTP if needed
-    success = send_email_via_outlook(subject, body, RECIPIENT_EMAILS)
-    
-    if not success:
-        print("🔄 Falling back to SMTP method...")
-        send_news_alert_smtp(new_articles)
-
-def send_news_alert_smtp(new_articles):
-    """Fallback SMTP method for news alerts."""
-    if not new_articles or not SENDER_EMAIL or not SENDER_PASSWORD:
-        return
-    
-    try:
-        msg = MIMEMultipart()
-        msg['From'] = SENDER_EMAIL
-        msg['To'] = ", ".join(RECIPIENT_EMAILS)
-        msg['Subject'] = f"🚨 COMPETITOR NEWS ALERT - {len(new_articles)} New Article(s) - {datetime.now().strftime('%Y-%m-%d')}"
-        
-        # Create alert body
-        body = f"""
-        🚨 COMPETITOR NEWS ALERT
-        
-        {len(new_articles)} new article(s) detected for your competitor funds:
-        
-        """
-        
-        for article in new_articles:
-            body += f"""
-        📰 {article['fund_name']}
-        Title: {article['article_title']}
-        Date: {article['article_date']}
-        Summary: {article['article_summary']}
-        URL: {article['article_url']}
-        
-        ---
-        """
-        
-        body += f"""
-        
-        This is an automated alert from your Competitor Intelligence System.
-        Generated at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-        
-        Best regards,
-        Automated News Monitoring System
-        """
-        
-        msg.attach(MIMEText(body, 'plain'))
-        
-        # Send email
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-        server.starttls()
-        server.login(SENDER_EMAIL, SENDER_PASSWORD)
-        text = msg.as_string()
-        server.sendmail(SENDER_EMAIL, RECIPIENT_EMAILS, text)
-        server.quit()
-        
-        print(f"📧 News alert sent successfully to {len(RECIPIENT_EMAILS)} recipients")
-        
-    except Exception as e:
-        print(f"Error sending news alert: {e}")
+    return success
 
 def generate_fund_summary_report():
     """Generate a meaningful summary of fund changes and updates."""
@@ -751,9 +1162,31 @@ def load_previous_fund_data(filename="previous_fund_data.json"):
         return {}
 
 def send_email_report(csv_filename, recipient_count):
-    """Send enhanced intelligence report via email using win32com (Outlook)."""
+    """Send enhanced intelligence report via email using the email utility module."""
     
     print("📊 Generating enhanced intelligence report...")
+    
+    # Try to get top investors for the report
+    top_investors = []
+    try:
+        # Try to load investor data from the most recent CSV file
+        investor_files = glob.glob("fund_investors_data.csv") or glob.glob("investors_by_fund.csv")
+        if investor_files:
+            investor_file = max(investor_files, key=os.path.getctime)
+            print(f"Loading investor data from {investor_file}...")
+            df = pd.read_csv(investor_file)
+            # Get top 5 investors by AUM if available
+            if 'investor_aum' in df.columns and 'investor_name' in df.columns:
+                df = df.sort_values('investor_aum', ascending=False)
+                top_investors = df.head(5).to_dict('records')
+                print(f"Found {len(top_investors)} top investors by AUM")
+            else:
+                # Just get first 5 investors
+                top_investors = df.head(5).to_dict('records')
+                print(f"Found {len(top_investors)} investors (AUM data not available)")
+    except Exception as e:
+        print(f"Error loading investor data: {e}")
+        top_investors = []
     
     # Generate meaningful fund analysis
     changes, highlights, current_data = generate_fund_summary_report()
@@ -765,374 +1198,24 @@ def send_email_report(csv_filename, recipient_count):
     current_counts, new_articles, latest_articles = check_for_new_articles(headers, previous_counts)
     save_article_counts(current_counts)
     
-    subject = f"📈 Competitor Intelligence Update - {datetime.now().strftime('%Y-%m-%d')}"
+    print("Sending weekly report email...")
     
-    # Enhanced email body with meaningful content
-    body = f"""Competitor Fund Intelligence Update
-
-📅 Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-🏆 Funds Monitored: {len(FUND_IDS)} competitor hedge funds
-
-"""
+    # Use our centralized email utility function
+    success, message = send_weekly_report_email(
+        changes=changes,
+        highlights=highlights,
+        new_articles=new_articles,
+        top_investors=top_investors,
+        debug=True  # Enable debug output
+    )
     
-    # Add news alerts if any
-    if new_articles:
-        body += f"""🚨 BREAKING NEWS ({len(new_articles)} new articles):
-"""
-        for article in new_articles[:5]:  # Limit to top 5
-            body += f"""
-• {article['fund_name']}: {article['article_title']}
-  Date: {article['article_date']}
-  Summary: {article['article_summary'][:150]}...
-  URL: {article['article_url']}
-"""
-        body += "\n" + "-"*50 + "\n\n"
+    if success:
+        print(f"✅ {message}")
     else:
-        # No new articles, but show latest articles from each fund
-        if latest_articles:
-            body += f"""📰 LATEST ARTICLES (No new articles since last check):
-"""
-            # Sort by date (most recent first) and limit to top 5
-            sorted_articles = sorted(latest_articles, key=lambda x: x['article_date'], reverse=True)[:5]
-            for article in sorted_articles:
-                body += f"""
-• {article['fund_name']}: {article['article_title']}
-  Date: {article['article_date']}
-  Summary: {article['article_summary'][:150]}...
-  URL: {article['article_url']}
-"""
-            body += "\n" + "-"*50 + "\n\n"
-        else:
-            body += f"""📰 NEWS STATUS:
-• No new articles since last check
-• No recent articles found in database
-• Monitoring continues every 4 hours
-
-""" + "-"*50 + "\n\n"
+        print(f"❌ {message}")
     
-    # Add fund changes if any
-    if changes:
-        body += f"""🔄 FUND CHANGES DETECTED ({len(changes)}):
-"""
-        for change in changes[:10]:  # Limit to top 10
-            body += f"\n• {change}"
-        body += "\n\n" + "-"*50 + "\n\n"
-    
-    # Add fund highlights
-    if highlights:
-        body += f"""🏆 TOP COMPETITOR FUNDS BY AUM:
-"""
-        for highlight in highlights[:10]:  # Limit to top 10
-            body += f"\n• {highlight}"
-        body += "\n\n" + "-"*50 + "\n\n"
-    
-    # Add report links section
-    body += f"""📊 ATTACHED REPORTS:
-• Fund Data Report: \\shared\competitor_intelligence\fund_data_{datetime.now().strftime('%Y%m%d')}.csv
-• Weekly Summary Report: \\shared\competitor_intelligence\weekly_report_{datetime.now().strftime('%Y%m%d')}.csv
-• Investor Analysis: \\shared\competitor_intelligence\investor_analysis_{datetime.now().strftime('%Y%m%d')}.xlsx
+    return success
 
-"""
-
-    # Add status update
-    body += f"""📊 MONITORING STATUS:
-• News monitoring: Active (checking every 4 hours)
-• Fund data tracking: Active (weekly updates)
-• Investor data: Active (tracking competitor fund investors)
-
-📝 NEXT STEPS:
-• Continue monitoring for breaking news and fund changes
-• Track investor movement between competitor funds
-• Analyze investment patterns and trends
-
-This system is fully operational and automatically monitoring competitor funds, investors, and news."""
-    
-    # Send email without CSV attachment (as requested)
-    success = send_email_via_outlook(subject, body, RECIPIENT_EMAILS)
-    
-    if not success:
-        print("🔄 Falling back to SMTP method...")
-        send_email_report_smtp_enhanced(changes, highlights, new_articles)
-
-def send_email_report_smtp(csv_filename, recipient_count):
-    """Fallback SMTP method for email reports."""
-    if not SENDER_EMAIL or not SENDER_PASSWORD:
-        print("Email credentials not configured. Skipping email send.")
-        return
-    
-    try:
-        msg = MIMEMultipart()
-        msg['From'] = SENDER_EMAIL
-        msg['To'] = ", ".join(RECIPIENT_EMAILS)
-        msg['Subject'] = f"Weekly Competitor Fund Intelligence Report - {datetime.now().strftime('%Y-%m-%d')}"
-        
-        # Email body
-        body = f"""
-        Weekly Competitor Fund Intelligence Report
-        
-        Generated on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-        Total funds analyzed: {recipient_count}
-        
-        This report contains comprehensive data across 21 competitor hedge funds including:
-        400 Capital, Ellington, Libremax, Altum, Marathon, and others.
-        
-        Report includes:
-        - Fund names and management companies
-        - Asset sizes and strategies
-        - Contact and service provider counts
-        - News monitoring status
-        
-        Please find the detailed CSV report attached.
-        
-        Best regards,
-        Automated Competitor Intelligence System
-        """
-        
-        msg.attach(MIMEText(body, 'plain'))
-        
-        # Attach CSV file
-        with open(csv_filename, "rb") as attachment:
-            part = MIMEBase('application', 'octet-stream')
-            part.set_payload(attachment.read())
-        
-        encoders.encode_base64(part)
-        part.add_header(
-            'Content-Disposition',
-            f'attachment; filename= {csv_filename}',
-        )
-        msg.attach(part)
-        
-        # Send email
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-        server.starttls()
-        server.login(SENDER_EMAIL, SENDER_PASSWORD)
-        text = msg.as_string()
-        server.sendmail(SENDER_EMAIL, RECIPIENT_EMAILS, text)
-        server.quit()
-        
-        print(f"📧 Email report sent successfully to {len(RECIPIENT_EMAILS)} recipients")
-        
-    except Exception as e:
-        print(f"Error sending email report: {e}")
-
-def send_email_report_smtp_enhanced(changes, highlights, new_articles):
-    """Enhanced SMTP fallback method for email reports with rich content."""
-    if not SENDER_EMAIL or not SENDER_PASSWORD:
-        print("Email credentials not configured. Skipping email send.")
-        return
-    
-    try:
-        msg = MIMEMultipart()
-        msg['From'] = SENDER_EMAIL
-        msg['To'] = ", ".join(RECIPIENT_EMAILS)
-        msg['Subject'] = f"📈 Competitor Intelligence Update - {datetime.now().strftime('%Y-%m-%d')}"
-        
-        # Create HTML version of the email for better formatting and links
-        html_body = f"""
-        <html>
-        <head>
-            <style>
-                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
-                .container {{ max-width: 800px; margin: 0 auto; padding: 20px; }}
-                h1 {{ color: #0056b3; }}
-                h2 {{ color: #0056b3; margin-top: 20px; }}
-                .section {{ margin: 20px 0; padding: 15px; border-left: 4px solid #0056b3; background-color: #f8f9fa; }}
-                .highlight {{ background-color: #fffacd; padding: 2px 4px; }}
-                .alert {{ color: #721c24; background-color: #f8d7da; padding: 10px; border-radius: 4px; }}
-                .info {{ color: #0c5460; background-color: #d1ecf1; padding: 10px; border-radius: 4px; }}
-                hr {{ border: 0; height: 1px; background: #ddd; margin: 20px 0; }}
-                .footer {{ font-size: 12px; color: #6c757d; margin-top: 30px; }}
-                a {{ color: #0056b3; }}
-            </style>
-        </head>
-        <body>
-            <div class="container">
-                <h1>Competitor Fund Intelligence Update</h1>
-                
-                <div class="info">
-                    <p>📅 <strong>Generated:</strong> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}<br>
-                    🏆 <strong>Funds Monitored:</strong> {len(FUND_IDS)} competitor hedge funds</p>
-                </div>
-        """
-        
-        # Add news alerts if any
-        if new_articles:
-            html_body += f"""
-                <h2>🚨 BREAKING NEWS ({len(new_articles)} new articles)</h2>
-                <div class="section">
-            """
-            for article in new_articles[:5]:  # Limit to top 5
-                html_body += f"""
-                    <p>
-                        <strong>{article['fund_name']}:</strong> {article['article_title']}<br>
-                        <strong>Date:</strong> {article['article_date']}<br>
-                        <strong>Summary:</strong> {article['article_summary'][:150]}...<br>
-                        <strong>URL:</strong> <a href="{article['article_url']}" target="_blank">{article['article_url']}</a>
-                    </p>
-                """
-            html_body += "</div><hr>"
-        else:
-            # No new articles, but show latest articles from each fund
-            if 'latest_articles' in locals() and latest_articles:
-                html_body += f"""
-                    <h2>📰 LATEST ARTICLES (No new articles since last check)</h2>
-                    <div class="section">
-                """
-                # Sort by date (most recent first) and limit to top 5
-                sorted_articles = sorted(latest_articles, key=lambda x: x['article_date'], reverse=True)[:5]
-                for article in sorted_articles:
-                    html_body += f"""
-                        <p>
-                            <strong>{article['fund_name']}:</strong> {article['article_title']}<br>
-                            <strong>Date:</strong> {article['article_date']}<br>
-                            <strong>Summary:</strong> {article['article_summary'][:150]}...<br>
-                            <strong>URL:</strong> <a href="{article['article_url']}" target="_blank">{article['article_url']}</a>
-                        </p>
-                    """
-                html_body += "</div><hr>"
-            else:
-                html_body += f"""
-                    <h2>📰 NEWS STATUS</h2>
-                    <div class="section">
-                        <p>• No new articles since last check<br>
-                        • No recent articles found in database<br>
-                        • Monitoring continues every 4 hours</p>
-                    </div>
-                    <hr>
-                """
-        
-        # Add fund changes if any
-        if changes:
-            html_body += f"""
-                <h2>🔄 FUND CHANGES DETECTED ({len(changes)})</h2>
-                <div class="section">
-                    <ul>
-            """
-            for change in changes[:10]:  # Limit to top 10
-                html_body += f"<li>{change}</li>\n"
-            html_body += "</ul></div><hr>"
-        
-        # Add fund highlights
-        if highlights:
-            html_body += f"""
-                <h2>🏆 TOP COMPETITOR FUNDS BY AUM</h2>
-                <div class="section">
-                    <ul>
-            """
-            for highlight in highlights[:10]:  # Limit to top 10
-                html_body += f"<li>{highlight}</li>\n"
-            html_body += "</ul></div><hr>"
-        
-        # Add report links
-        html_body += f"""
-                <h2>📊 ATTACHED REPORTS</h2>
-                <div class="section">
-                    <p>The following reports have been generated and are available on the shared drive:</p>
-                    <ul>
-                        <li><strong>Fund Data Report:</strong> <code>\\shared\competitor_intelligence\fund_data_{datetime.now().strftime('%Y%m%d')}.csv</code></li>
-                        <li><strong>Weekly Summary Report:</strong> <code>\\shared\competitor_intelligence\weekly_report_{datetime.now().strftime('%Y%m%d')}.csv</code></li>
-                        <li><strong>Investor Analysis:</strong> <code>\\shared\competitor_intelligence\investor_analysis_{datetime.now().strftime('%Y%m%d')}.xlsx</code></li>
-                    </ul>
-                </div>
-                <hr>
-        """
-        
-        # Add status update
-        html_body += f"""
-                <h2>📊 MONITORING STATUS</h2>
-                <h3>Monitoring Status</h3>
-            <ul>
-                <li><span class="status-active">Active</span> - News monitoring (checking every 4 hours)</li>
-                <li><span class="status-active">Active</span> - Fund data tracking (weekly updates)</li>
-                <li><span class="status-active">Active</span> - Investor data (tracking competitor fund investors)</li>
-            </ul>
-            
-            <h3>Next Steps</h3>
-            <ul>
-                <li>Continue monitoring for breaking news and fund changes</li>
-                <li>Track investor movement between competitor funds</li>
-                <li>Analyze investment patterns and trends</li>
-            </ul>
-            
-            <p class="footer-note">This system is fully operational and automatically monitoring competitor funds, investors, and news.</p>
-                
-                <div class="footer">
-                    <p>This is an automated message from the Competitor Intelligence System.<br>
-                    Please do not reply to this email.</p>
-                </div>
-            </div>
-        </body>
-        </html>
-        """
-        
-        # Create plain text version as fallback
-        plain_body = f"""Competitor Fund Intelligence Update
-
-📅 Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-🏆 Funds Monitored: {len(FUND_IDS)} competitor hedge funds
-
-"""
-        
-        # Add news alerts to plain text
-        if new_articles:
-            plain_body += f"🚨 BREAKING NEWS ({len(new_articles)} new articles):\n"
-            for article in new_articles[:5]:
-                plain_body += f"\n• {article['fund_name']}: {article['article_title']}\n"
-                plain_body += f"  Date: {article['article_date']}\n"
-                plain_body += f"  Summary: {article['article_summary'][:150]}...\n"
-                plain_body += f"  URL: {article['article_url']}\n"
-            plain_body += "\n" + "-"*50 + "\n\n"
-        
-        # Add fund changes to plain text
-        if changes:
-            plain_body += f"🔄 FUND CHANGES DETECTED ({len(changes)}):\n"
-            for change in changes[:10]:
-                plain_body += f"\n• {change}"
-            plain_body += "\n\n" + "-"*50 + "\n\n"
-        
-        # Add report links to plain text
-        plain_body += """📊 ATTACHED REPORTS
-
-The following reports have been generated and are available on the shared drive:
-
-• Fund Data Report: \\shared\competitor_intelligence\fund_data_{date}.csv
-• Weekly Summary Report: \\shared\competitor_intelligence\weekly_report_{date}.csv
-• Investor Analysis: \\shared\competitor_intelligence\investor_analysis_{date}.xlsx
-
-📊 MONITORING STATUS
-
-• News monitoring: Active (checking every 4 hours)
-• Fund data tracking: Active (weekly updates)
-• Investor data: Active (tracking competitor fund investors)
-
-📝 NEXT STEPS
-
-• Continue monitoring for breaking news and fund changes
-• Track investor movement between competitor funds
-• Analyze investment patterns and trends
-
-This system is fully operational and automatically monitoring competitor funds, investors, and news.
-""".format(date=datetime.now().strftime('%Y%m%d'))
-        
-        # Attach both versions to the email
-        msg.attach(MIMEText(plain_body, 'plain'))
-        msg.attach(MIMEText(html_body, 'html'))
-        
-        # Send email
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-        server.starttls()
-        server.login(SENDER_EMAIL, SENDER_PASSWORD)
-        text = msg.as_string()
-        server.sendmail(SENDER_EMAIL, RECIPIENT_EMAILS, text)
-        server.quit()
-        
-        print(f"📧 Enhanced email report sent successfully to {len(RECIPIENT_EMAILS)} recipients")
-        
-    except Exception as e:
-        print(f"Error sending enhanced email report: {e}")
-        print("Detailed error information:")
-        import traceback
-        traceback.print_exc()
 
 def run_news_monitoring():
     """Run news monitoring and send alerts if new articles found."""
@@ -1203,46 +1286,44 @@ def test_email():
     """Send a test email to verify email functionality"""
     print("\n📧 Sending test email...")
     try:
-        # Create a simple test message
-        subject = f"Test Email - Competitor Intelligence System - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-        body = f"""This is a test email from the Competitor Intelligence System.
-
-Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-Recipient: {RECIPIENT_EMAILS[0]}
-
-If you received this email, the email functionality is working correctly.
-
-Email configuration:
-- SMTP Server: {SMTP_SERVER}
-- SMTP Port: {SMTP_PORT}
-- Sender: {SENDER_EMAIL}
-
-This is an automated test message."""
+        # Use our email utility functions to send test emails
+        print("Sending test weekly report email...")
+        success1, message1 = send_weekly_report_email(
+            changes=["Test fund change 1", "Test fund change 2"],
+            highlights=["Test highlight 1", "Test highlight 2"],
+            new_articles=[{
+                'fund_name': 'Test Fund',
+                'article_title': 'Test Article',
+                'article_date': datetime.now().strftime('%Y-%m-%d'),
+                'article_summary': 'This is a test article summary for email testing purposes.',
+                'article_url': 'https://example.com/test-article'
+            }],
+            top_investors=[{
+                'investor_name': 'Test Investor',
+                'fund_name': 'Test Fund',
+                'investor_aum': 1000000
+            }],
+            debug=True
+        )
         
-        # Try Outlook method first
-        print("Attempting to send via Outlook automation...")
-        success = send_email_via_outlook(subject, body, RECIPIENT_EMAILS)
+        print("Sending test news alert email...")
+        success2, message2 = send_news_alert_email(
+            new_articles=[{
+                'fund_name': 'Test Fund',
+                'article_title': 'Breaking Test News',
+                'article_date': datetime.now().strftime('%Y-%m-%d'),
+                'article_summary': 'This is a test breaking news article summary for email testing purposes.',
+                'article_url': 'https://example.com/test-breaking-news'
+            }],
+            debug=True
+        )
         
-        if not success:
-            print("Falling back to SMTP method...")
-            # Create message
-            msg = MIMEMultipart()
-            msg['From'] = SENDER_EMAIL
-            msg['To'] = ", ".join(RECIPIENT_EMAILS)
-            msg['Subject'] = subject
-            msg.attach(MIMEText(body, 'plain'))
-            
-            # Connect to server
-            server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-            server.starttls()
-            server.login(SENDER_EMAIL, SENDER_PASSWORD)
-            text = msg.as_string()
-            server.sendmail(SENDER_EMAIL, RECIPIENT_EMAILS, text)
-            server.quit()
-            print("✅ Test email sent successfully via SMTP")
-            success = True
-        
-        return success
+        if success1 and success2:
+            print("✅ Both test emails sent successfully")
+            return True
+        else:
+            print(f"❌ Issues sending test emails: {message1}, {message2}")
+            return False
     except Exception as e:
         print(f"❌ Error sending test email: {e}")
         return False
