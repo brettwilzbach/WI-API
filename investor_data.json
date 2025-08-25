@@ -1,0 +1,555 @@
+[
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "FedEx Corporation",
+    "investor_id": 1644,
+    "aum": "26601"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "UA Local #537, Pipefitters",
+    "investor_id": -1143138684,
+    "aum": "867.2"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "Skadden, Arps, Slate, Meagher & Flom Corporation",
+    "investor_id": 2147318390,
+    "aum": "634"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "Healthy Communities Foundation (HCF)",
+    "investor_id": 2147319215,
+    "aum": "130.9"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "Unity Health System",
+    "investor_id": 1936381852,
+    "aum": "306.2"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "H. E. Butt Foundation (HEBFDN)",
+    "investor_id": 2147329134,
+    "aum": "706.2"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "Hudson-Webber Foundation",
+    "investor_id": -287491036,
+    "aum": "198.7"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "University of North Texas System (UNTS)",
+    "investor_id": 2147317669,
+    "aum": "722"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "Baltimore City Fire & Police Employees\u2019 Retirement System (BCFPERS)",
+    "investor_id": 1284624273,
+    "aum": "3394.6"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "City of Stamford Police Pension Fund (SPPF)",
+    "investor_id": -225906442,
+    "aum": "253.1"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "Texas County & District Retirement System (TCDRS)",
+    "investor_id": 2814,
+    "aum": "50649"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "SkyBridge G II Fund",
+    "investor_id": 2147323544,
+    "aum": "35.1"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "Legion Strategies Ltd ",
+    "investor_id": 2147324281,
+    "aum": "274"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "SkyBridge Multi-Adviser Hedge Fund Portfolios",
+    "investor_id": 2147323518,
+    "aum": "1606.3"
+  },
+  {
+    "fund_id": 18240,
+    "fund_name": "400 Capital Credit Opportunities Fund",
+    "investor_name": "The Coca-Cola Company Master Retirement Trust",
+    "investor_id": 449165385,
+    "aum": "4099.3"
+  },
+  {
+    "fund_id": 22465,
+    "fund_name": "Ellington Credit Opportunities Fund Ltd",
+    "investor_name": "GAF Materials Corporation",
+    "investor_id": 2147329481,
+    "aum": "83.7"
+  },
+  {
+    "fund_id": 20301,
+    "fund_name": "LibreMax Partners LP",
+    "investor_name": "RWDSU/UFCW Local #338",
+    "investor_id": 2147322646,
+    "aum": "562.9"
+  },
+  {
+    "fund_id": 20301,
+    "fund_name": "LibreMax Partners LP",
+    "investor_name": "J.P. Morgan Access Multi-Strategy Fund ",
+    "investor_id": 2147323525,
+    "aum": "209.6"
+  },
+  {
+    "fund_id": 20301,
+    "fund_name": "LibreMax Partners LP",
+    "investor_name": "Kaleida Health Pension Plan",
+    "investor_id": -25344557,
+    "aum": "757.8"
+  },
+  {
+    "fund_id": 20301,
+    "fund_name": "LibreMax Partners LP",
+    "investor_name": "New York Metropolitan Transportation Authority Pension Plan (MTA)",
+    "investor_id": 2147328319,
+    "aum": "5739.6"
+  },
+  {
+    "fund_id": 20301,
+    "fund_name": "LibreMax Partners LP",
+    "investor_name": "State of Wisconsin Investment Board (SWIB)",
+    "investor_id": 2848,
+    "aum": "164749"
+  },
+  {
+    "fund_id": 20301,
+    "fund_name": "LibreMax Partners LP",
+    "investor_name": "Manhattan & Bronx Surface Transit Operating Authority (MABSTOA) Pension Plan (MABSTOA)",
+    "investor_id": 1920,
+    "aum": "3799.5"
+  },
+  {
+    "fund_id": 21613,
+    "fund_name": "Altum Credit Master Fund Ltd",
+    "investor_name": "San Antonio Fire & Police Pension Fund (SAFPPF)",
+    "investor_id": 2223,
+    "aum": "4071.6"
+  },
+  {
+    "fund_id": 21613,
+    "fund_name": "Altum Credit Master Fund Ltd",
+    "investor_name": "Memorial Hermann Healthcare System Pension Plan",
+    "investor_id": 979216647,
+    "aum": "625.2"
+  },
+  {
+    "fund_id": 21613,
+    "fund_name": "Altum Credit Master Fund Ltd",
+    "investor_name": "Hunter Douglas Inc.",
+    "investor_id": 2147329935,
+    "aum": "121.5"
+  },
+  {
+    "fund_id": 21613,
+    "fund_name": "Altum Credit Master Fund Ltd",
+    "investor_name": "Wheaton College (Illinois)",
+    "investor_id": 2536,
+    "aum": "610.1"
+  },
+  {
+    "fund_id": 21613,
+    "fund_name": "Altum Credit Master Fund Ltd",
+    "investor_name": "The MacLellan Foundation",
+    "investor_id": 596258124,
+    "aum": "252.8"
+  },
+  {
+    "fund_id": 21613,
+    "fund_name": "Altum Credit Master Fund Ltd",
+    "investor_name": "Mid-America Carpenters Regional Council Pension Fund",
+    "investor_id": -2070606314,
+    "aum": "5160.9"
+  },
+  {
+    "fund_id": 21613,
+    "fund_name": "Altum Credit Master Fund Ltd",
+    "investor_name": "Carol Ann and Ralph V. Haile Jr. Foundation",
+    "investor_id": 2147319761,
+    "aum": "273.1"
+  },
+  {
+    "fund_id": 19731,
+    "fund_name": "Marathon Securitized Credit Fund Ltd - Class A",
+    "investor_name": "SkyBridge Multi-Adviser Hedge Fund Portfolios",
+    "investor_id": 2147323518,
+    "aum": "1606.3"
+  },
+  {
+    "fund_id": 19731,
+    "fund_name": "Marathon Securitized Credit Fund Ltd - Class A",
+    "investor_name": "The Coca-Cola Company Master Retirement Trust",
+    "investor_id": 449165385,
+    "aum": "4099.3"
+  },
+  {
+    "fund_id": 35285,
+    "fund_name": "Shrewsbury River Capital CMBS Event-Driven Fund",
+    "investor_name": "Duke Energy Corporation Retirement Trust",
+    "investor_id": 2866,
+    "aum": "6969"
+  },
+  {
+    "fund_id": 35285,
+    "fund_name": "Shrewsbury River Capital CMBS Event-Driven Fund",
+    "investor_name": "Carilion Clinic Retirement Plan",
+    "investor_id": 2144844774,
+    "aum": "1259.2"
+  },
+  {
+    "fund_id": 20322,
+    "fund_name": "Axonic Credit Opportunities Fund LP",
+    "investor_name": "SkyBridge G II Fund",
+    "investor_id": 2147323544,
+    "aum": "35.1"
+  },
+  {
+    "fund_id": 20322,
+    "fund_name": "Axonic Credit Opportunities Fund LP",
+    "investor_name": "Legion Strategies Ltd ",
+    "investor_id": 2147324281,
+    "aum": "274"
+  },
+  {
+    "fund_id": 20322,
+    "fund_name": "Axonic Credit Opportunities Fund LP",
+    "investor_name": "SkyBridge Multi-Adviser Hedge Fund Portfolios",
+    "investor_id": 2147323518,
+    "aum": "1606.3"
+  },
+  {
+    "fund_id": 21587,
+    "fund_name": "Seer Capital Partners Fund LP",
+    "investor_name": "First Trust Capital Management (FTCM)",
+    "investor_id": 2147319041,
+    "aum": "6240.9"
+  },
+  {
+    "fund_id": 21587,
+    "fund_name": "Seer Capital Partners Fund LP",
+    "investor_name": "SkyBridge G II Fund",
+    "investor_id": 2147323544,
+    "aum": "35.1"
+  },
+  {
+    "fund_id": 21587,
+    "fund_name": "Seer Capital Partners Fund LP",
+    "investor_name": "Legion Strategies Ltd ",
+    "investor_id": 2147324281,
+    "aum": "274"
+  },
+  {
+    "fund_id": 21587,
+    "fund_name": "Seer Capital Partners Fund LP",
+    "investor_name": "SkyBridge Multi-Adviser Hedge Fund Portfolios",
+    "investor_id": 2147323518,
+    "aum": "1606.3"
+  },
+  {
+    "fund_id": 21587,
+    "fund_name": "Seer Capital Partners Fund LP",
+    "investor_name": "The Coca-Cola Company Master Retirement Trust",
+    "investor_id": 449165385,
+    "aum": "4099.3"
+  },
+  {
+    "fund_id": 21587,
+    "fund_name": "Seer Capital Partners Fund LP",
+    "investor_name": "BJC HealthCare Defined Benefit Pension Plan",
+    "investor_id": 2865,
+    "aum": "2706"
+  },
+  {
+    "fund_id": 22484,
+    "fund_name": "One William Street Capital Master Fund, Ltd.",
+    "investor_name": "PCAM Select",
+    "investor_id": 2147324323,
+    "aum": "202.12"
+  },
+  {
+    "fund_id": 22486,
+    "fund_name": "OWS Credit Opportunity Master Fund, Ltd.",
+    "investor_name": "Dominion Energy, Inc. Retirement Plan",
+    "investor_id": 2138679160,
+    "aum": "7840"
+  },
+  {
+    "fund_id": 22486,
+    "fund_name": "OWS Credit Opportunity Master Fund, Ltd.",
+    "investor_name": "Eversource Energy",
+    "investor_id": -18891778,
+    "aum": "5514"
+  },
+  {
+    "fund_id": 22486,
+    "fund_name": "OWS Credit Opportunity Master Fund, Ltd.",
+    "investor_name": "Texas County & District Retirement System (TCDRS)",
+    "investor_id": 2814,
+    "aum": "50649"
+  },
+  {
+    "fund_id": 22486,
+    "fund_name": "OWS Credit Opportunity Master Fund, Ltd.",
+    "investor_name": "Eversource Energy (PBOP)",
+    "investor_id": 2147318077,
+    "aum": "1024.4"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Chapwood Capital Investment Management",
+    "investor_id": 2147324879,
+    "aum": null
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "DAFgiving360",
+    "investor_id": 2147320095,
+    "aum": "31556.3"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "The Allstate Corporation",
+    "investor_id": 1112280362,
+    "aum": "76123"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Oklahoma State Regents for Higher Education - Endowment Trust Fund (OSRHE)",
+    "investor_id": 2147315833,
+    "aum": "1141"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Northwestern Memorial HealthCare Retirement Plan",
+    "investor_id": 2068,
+    "aum": "N/A"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "New Mexico State Investment Council (NMSIC)",
+    "investor_id": 2977,
+    "aum": "62232"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Nokia of America Corporation",
+    "investor_id": -328237492,
+    "aum": "25000"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Houston Police Officers\u2019 Pension System (HPOPS)",
+    "investor_id": 1779,
+    "aum": "8162.9"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Arkansas Teachers Retirement System (ARTRS)",
+    "investor_id": 1360,
+    "aum": "22450.3"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "New Mexico Public Employees Retirement Association (NMPERA)",
+    "investor_id": 2030,
+    "aum": "17874.7"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Amelia Peabody Foundation",
+    "investor_id": 646977077,
+    "aum": "174.9"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Transamerica Corporation Pension Plan",
+    "investor_id": -1337195833,
+    "aum": "2171.9"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "AB Multi-Manager Alternative Fund",
+    "investor_id": 2147323542,
+    "aum": "1119.9"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "North Square Evanston Multi-Alpha Fund",
+    "investor_id": 2147323545,
+    "aum": "77"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Aetos Capital Distressed Investment Strategies Fund",
+    "investor_id": 2147323521,
+    "aum": "59"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Stenham Credit Opportunities",
+    "investor_id": 2147323577,
+    "aum": "21"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Merced County Employees' Retirement Association (MCERA)",
+    "investor_id": 2735,
+    "aum": "1346.5"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "The Boston Foundation (TBF)",
+    "investor_id": 2382,
+    "aum": "2100"
+  },
+  {
+    "fund_id": 10208,
+    "fund_name": "Silver Point Capital Fund LP",
+    "investor_name": "Texas County & District Retirement System (TCDRS)",
+    "investor_id": 2814,
+    "aum": "50649"
+  },
+  {
+    "fund_id": 14639,
+    "fund_name": "Waterfall Victoria Fund LP",
+    "investor_name": "The Western & Southern Life Insurance Company",
+    "investor_id": 2147331199,
+    "aum": "11640.6"
+  },
+  {
+    "fund_id": 14639,
+    "fund_name": "Waterfall Victoria Fund LP",
+    "investor_name": "Theta Distressed Credit Opportunities",
+    "investor_id": 2147327044,
+    "aum": "24.7"
+  },
+  {
+    "fund_id": 14639,
+    "fund_name": "Waterfall Victoria Fund LP",
+    "investor_name": "The Health Foundation",
+    "investor_id": 2147273614,
+    "aum": "1182.8"
+  },
+  {
+    "fund_id": 14639,
+    "fund_name": "Waterfall Victoria Fund LP",
+    "investor_name": "New Mexico Educational Retirement Board (NMERB)",
+    "investor_id": 2746,
+    "aum": "17751.7"
+  },
+  {
+    "fund_id": 14639,
+    "fund_name": "Waterfall Victoria Fund LP",
+    "investor_name": "Indiana Public Retirement System (INPRS)",
+    "investor_id": 2705,
+    "aum": "44942"
+  },
+  {
+    "fund_id": 14639,
+    "fund_name": "Waterfall Victoria Fund LP",
+    "investor_name": "J.P. Morgan Access Multi-Strategy Fund ",
+    "investor_id": 2147323525,
+    "aum": "209.6"
+  },
+  {
+    "fund_id": 14639,
+    "fund_name": "Waterfall Victoria Fund LP",
+    "investor_name": "San Bernardino County (Calif.) Employees' Retirement Association (SBCERA)",
+    "investor_id": 2225,
+    "aum": "16365.7"
+  },
+  {
+    "fund_id": 21267,
+    "fund_name": "Napier Park Eton Fund Ltd - Class A",
+    "investor_name": "New Mexico Public Employees Retirement Association (NMPERA)",
+    "investor_id": 2030,
+    "aum": "17874.7"
+  },
+  {
+    "fund_id": 82971,
+    "fund_name": "Magnetar Structured Credit Fund",
+    "investor_name": "San Francisco City & County Employees\u2019 Retirement System (SFERS)",
+    "investor_id": 2232,
+    "aum": "37215.2"
+  },
+  {
+    "fund_id": 82971,
+    "fund_name": "Magnetar Structured Credit Fund",
+    "investor_name": "Kern County (CA) Employees Retirement Association (KCERA)",
+    "investor_id": 3124,
+    "aum": "6437.1"
+  },
+  {
+    "fund_id": 47618,
+    "fund_name": "Sona Credit Master Fund Ltd - D1",
+    "investor_name": "Multi Strategy SICAV - Pendulum Class DPM",
+    "investor_id": 2147323615,
+    "aum": "142.7"
+  },
+  {
+    "fund_id": 47618,
+    "fund_name": "Sona Credit Master Fund Ltd - D1",
+    "investor_name": "Reichmuth Matterhorn+",
+    "investor_id": 2147326251,
+    "aum": "346"
+  },
+  {
+    "fund_id": 20321,
+    "fund_name": "Varadero International  Ltd - Tranche 1",
+    "investor_name": "FSI Low Beta Absolute Return Fund",
+    "investor_id": 2147325109,
+    "aum": "27.46"
+  }
+]
